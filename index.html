@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does Wall Street Watch the Game?</title>
+<meta name="description" content="A data story on trading volume around the Super Bowl and the World Cup. ADA 2026, group 60.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..900&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Layout: one reading column (about 65 characters) with charts that break out wider; a scoreboard strip carries the four headline numbers. Light theme only, by choice: the charts are drawn for a light surface. */
+  :root {
+    color-scheme: light;
+    --paper: #fbfbf8;
+    --ink: #14161a;
+    --ink-soft: #52555c;
+    --rule: #dedcd3;
+    --panel: #f1f0ea;
+    --blue: #2a78d6;      /* the group of interest */
+    --orange: #eb6834;    /* a highlighted value */
+    --grey: #a9a7a0;      /* the comparison */
+    --pitch: #0d3b2e;     /* scoreboard */
+    --font-display: "Archivo", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+    --font-body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: var(--font-body); font-size: 18px; line-height: 1.62;
+  }
+  .col { max-width: 42rem; margin: 0 auto; padding: 0 20px; }
+  .wide { max-width: 60rem; margin: 0 auto; padding: 0 20px; }
+
+  header.hero { padding: 72px 0 36px; border-bottom: 1px solid var(--rule); }
+  .kicker { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin: 0 0 18px; }
+  h1 {
+    font-family: var(--font-display); font-stretch: 78%; font-weight: 900;
+    font-size: clamp(2.6rem, 8vw, 5rem); line-height: 0.96; letter-spacing: -0.01em;
+    margin: 0 0 22px; text-wrap: balance; text-transform: uppercase;
+  }
+  .standfirst { font-size: 1.22rem; line-height: 1.5; color: var(--ink-soft); margin: 0 0 20px; max-width: 38rem; }
+  .byline { font-size: 0.86rem; color: var(--ink-soft); margin: 0; }
+
+  .scoreboard {
+    background: var(--pitch); color: #f3f6f1;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px;
+    max-width: 60rem; margin: 36px auto 0; border-radius: 6px; overflow: hidden;
+  }
+  .score { padding: 20px 18px 18px; background: var(--pitch); border-left: 1px solid rgba(255,255,255,0.14); }
+  .score:first-child { border-left: 0; }
+  .score b { display: block; font-family: var(--font-display); font-stretch: 78%; font-weight: 800; font-size: 2.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .score span { display: block; font-size: 0.82rem; line-height: 1.35; margin-top: 8px; color: #c9d6cd; }
+  .score em { font-style: normal; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: #9fd3b8; }
+
+  h2 {
+    font-family: var(--font-display); font-stretch: 82%; font-weight: 800; font-size: 2rem; line-height: 1.08;
+    margin: 72px 0 14px; text-wrap: balance;
+  }
+  h2 small { display: block; font-family: var(--font-mono); font-weight: 400; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 8px; }
+  h3 { font-family: var(--font-display); font-stretch: 88%; font-weight: 700; font-size: 1.25rem; margin: 36px 0 8px; text-wrap: balance; }
+  p { margin: 0 0 18px; }
+  a { color: #1c5fb5; text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+  strong { font-weight: 600; }
+  code { font-family: var(--font-mono); font-size: 0.86em; background: var(--panel); padding: 1px 5px; border-radius: 3px; }
+
+  figure, figure.wide { margin: 28px auto 34px; }
+  .chart { width: 100%; min-height: 380px; }
+  .chart.tall { min-height: 520px; }
+  figcaption { font-size: 0.86rem; line-height: 1.5; color: var(--ink-soft); max-width: 42rem; margin: 6px auto 0; padding: 0 20px; }
+  figcaption b { color: var(--ink); font-weight: 600; }
+  .ctitle { font-family: var(--font-display); font-stretch: 88%; font-weight: 700; font-size: 1.12rem; line-height: 1.25; max-width: 60rem; margin: 0 auto 2px; padding: 0 20px; text-wrap: balance; }
+
+  .note { background: var(--panel); border-left: 3px solid var(--blue); padding: 16px 20px; margin: 26px 0; font-size: 0.95rem; }
+  .note p:last-child { margin-bottom: 0; }
+  .verdict { border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); padding: 14px 0; margin: 28px 0; font-size: 1.05rem; }
+  .verdict b { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; display: block; color: var(--ink-soft); margin-bottom: 4px; font-weight: 500; }
+
+  .tablewrap { overflow-x: auto; margin: 22px 0 30px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-family: var(--font-mono); font-weight: 500; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-soft); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); white-space: nowrap; }
+
+  footer { margin-top: 80px; padding: 32px 0 56px; border-top: 1px solid var(--rule); font-size: 0.88rem; color: var(--ink-soft); }
+
+  @media (max-width: 720px) {
+    body { font-size: 17px; }
+    header.hero { padding-top: 48px; }
+    .scoreboard { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 16px; margin-right: 16px; }
+    .score:nth-child(3) { border-left: 0; }
+    .score:nth-child(n+3) { border-top: 1px solid rgba(255,255,255,0.14); }
+    .score b { font-size: 2rem; }
+    h2 { font-size: 1.6rem; margin-top: 56px; }
+    .chart { min-height: 340px; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="col">
+    <p class="kicker">Applied Data Analysis 2026 · Group 60 · Data story</p>
+    <h1>Does Wall Street watch the game?</h1>
+    <p class="standfirst">About a hundred million people watch the Super Bowl. FIFA counts more than a billion for a World Cup final. We looked for their trace in the one place where attention costs money: the number of shares traded the next morning.</p>
+    <p class="byline">By Mohamed Amine Hafaidhia, Ilyass Bouazza, Ghaith Skhiri and Alae Messaoudi</p>
+  </div>
+  <div class="scoreboard" role="list" aria-label="Headline results">
+    <div class="score" role="listitem"><em>Super Bowl ads</em><b>+1–9%</b><span>more shares traded per day for two days, depending on the method. Suggestive only: not significant after correcting for 13 tests, and the 9% comes mostly from rivals trading less.</span></div>
+    <div class="score" role="listitem"><em>World Cup losses</em><b>+12%</b><span>more trading in the loser's country fund. Weak: not significant after correction or in the regressions; 12% of fake dates do as well.</span></div>
+    <div class="score" role="listitem"><em>FIFA sponsors</em><b>+2%</b><span>extra trading during the tournament, over 28 sponsorships. Indistinguishable from zero.</span></div>
+    <div class="score" role="listitem"><em>Super Bowl indicator</em><b>37%</b><span>of years called correctly. Saying "up" every year scores 74%.</span></div>
+  </div>
+</header>
+
+<main>
+<div class="col">
+  <h2><small>The question</small>Two kinds of attention, one measure</h2>
+  <p>Big sporting events grab people in two ways. One is <strong>advertising</strong>: a 30-second Super Bowl spot costs millions because nothing else puts a brand in front of so many people at once. The other is <strong>emotion</strong>: when a national team is knocked out of the World Cup, a whole country goes to bed unhappy.</p>
+  <p>Does either reach the stock market? We do not ask whether prices go up or down. We ask something simpler: do people <em>trade more</em>? Trading volume, the number of shares that change hands in a day, is a good trace of attention. You cannot buy or sell a stock you are not thinking about.</p>
+  <p>We use daily data for US-listed stocks and funds up to April 2020, and three sets of events: 21 Super Bowls and their advertisers (2000–2020), six World Cups and the country funds of the teams that played (1998–2018), and the official FIFA sponsors.</p>
+
+  <h2><small>The measure</small>What counts as "more than usual"?</h2>
+  <p>Coca-Cola trades about 13 million shares on a normal day; a small country fund trades a few thousand. To compare them, we measure each one against <strong>its own recent normal</strong>: the average of the 50 trading days that end two weeks before the event. Then we look at how far the event days sit above or below that level, in percent.</p>
+</div>
+
+<figure class="wide">
+  <p class="ctitle">One event up close: Coca-Cola around the 2014 Super Bowl</p>
+  <div id="c-example" class="chart"></div>
+  <figcaption>Daily shares traded in Coca-Cola (KO). <b>Grey band:</b> the 50 days that define "normal". <b>Blue bars:</b> the Monday after the game and the two following days. The tallest bar, two weeks later, is the day Coca-Cola published its annual results.</figcaption>
+</figure>
+
+<div class="col">
+  <p>On the Monday after the 2014 game, Coca-Cola traded 23 million shares, about 77% above its normal. An effect of its ad? Not so fast. That Monday the whole US market had its worst day in months. And look at the right edge of the chart: when Coca-Cola published its results two weeks later, volume jumped to 46 million.</p>
+  <p>This one picture holds the three problems of the whole project. Volume is <strong>noisy</strong>. The <strong>whole market</strong> moves together. And <strong>earnings announcements</strong>, which for many companies fall right around the Super Bowl, move volume far more than any ad could. Everything below is an attempt to get past those three.</p>
+
+  <h2><small>Part 1 · Advertising</small>The Monday after the Super Bowl</h2>
+  <p>We followed 71 listed companies that aired at least one Super Bowl ad between 2000 and 2020 (224 "ad years" in total), and 87 similar companies from the same industries that never did: Pepsi's peers, Ford's peers, and so on.</p>
+</div>
+
+<figure class="wide">
+  <p class="ctitle">Everyone trades more around the Super Bowl, advertiser or not</p>
+  <div id="c-gap" class="chart"></div>
+  <figcaption>Average abnormal volume around the first trading day after the game (day 0), for company-years with an ad and without. Late January is earnings season: both groups sit roughly 10–25% above normal for most of the month.</figcaption>
+</figure>
+
+<div class="col">
+  <p>Both lines are well above zero for the whole month. That is earnings season, not football. But the blue line pulls away right after the game. Over the first three days, advertisers trade about <strong>7% more per day than their peers</strong>.</p>
+  <h3>The trap in the obvious comparison</h3>
+  <p>It is tempting to stop here. So we ran a simple check: the same comparison on the years when those same companies did <em>not</em> advertise.</p>
+</div>
+
+<figure class="wide">
+  <p class="ctitle">Advertisers against their peers, in years with and without an ad</p>
+  <div id="c-blocks" class="chart"></div>
+  <figcaption>Gap between a company and its peers over days 0–2 (0.1 is roughly 10% over three days, so about 3% a day), with 95% intervals. The other groups split by who published results within five trading days of the game: neither the company nor its peers, the company itself, or only one of its peers.</figcaption>
+</figure>
+
+<div class="col">
+  <p>Two things stand out. First, <strong>earnings dominate</strong>. A company that reports results that week trades far more than its peers; when only one of its peers reports, it trades far less than them. This is true with or without an ad. When neither side reports, the gap is +0.26 in ad years and −0.18 in other years.</p>
+  <p>Second, overall, the gap is <strong>+0.22 in ad years and −0.07 in years without an ad</strong>. The difference between the two, about 0.29, is what an ad seems to add. This is the comparison we trust most: each company is compared with its own peers, and with itself in other years. Statisticians call it a difference-in-differences.</p>
+</div>
+
+<figure class="wide">
+  <p class="ctitle">The effect of an ad year, day by day</p>
+  <div id="c-path" class="chart"></div>
+  <figcaption>Extra abnormal volume of advertisers relative to peers, in ad years compared with the same companies' other years. Shaded: 95% interval. Almost nothing before the game, a bump on Monday and Tuesday, then back down.</figcaption>
+</figure>
+
+<div class="col">
+  <p>The shape is what you would hope for if ads matter: flat before the game, <strong>up about 10% on Monday and 13% on Tuesday</strong>, fading by the end of the week. On dates when nothing happened, the same calculation never produces a number this large: we tried 44 fake "Super Bowl Mondays" spread over the year, and the real one beats them all.</p>
+</div>
+
+<figure class="wide">
+  <p class="ctitle">Real Monday against 44 fake ones</p>
+  <div id="c-placebo" class="chart"></div>
+  <figcaption>Each grey bar counts fake event dates (3 to 24 weeks from the real game) by the estimate they give. The orange line is the real Super Bowl. <b>Left:</b> the simple advertisers-minus-peers gap is matched or beaten by 16% of ordinary dates. <b>Right:</b> the difference-in-differences is beaten by none.</figcaption>
+</figure>
+
+<div class="col">
+  <h3>Why we still do not call it proven</h3>
+  <p>We estimated the effect ten different ways. They disagree on size.</p>
+</div>
+
+<figure class="wide">
+  <p class="ctitle">Ten estimates of what a Super Bowl ad adds to trading volume</p>
+  <div id="c-ladder" class="chart tall"></div>
+  <figcaption>Extra abnormal volume over days 0–2, with 95% intervals (0.3 is about 10% a day). <b>Orange:</b> our main estimate. The "earnings" rows use only 2005–2020 and US companies, where announcement dates are known; for the rows that compare with peers, the dates of the company <em>and</em> of its peers.</figcaption>
+</figure>
+
+<div class="col">
+  <p>Every estimate is positive. But only two are clearly above zero, and both lean on the peers. When we also account for earnings releases of the company and of its peers, the main estimate drops to about 6% a day and could be nothing. If we compare each company only with its own other years, the effect shrinks to about 1% a day. The gap between the two approaches comes from the peers: in the years a company advertises, its own volume barely moves, while its competitors trade <em>less</em> than usual, and we have no good story for why.</p>
+  <p>There is also a counting problem. We ran 13 statistical tests in this project. With that many, one or two will look "significant" by luck. After the standard correction, the best Super Bowl result has an adjusted p-value of 0.09, above the usual 0.05 bar.</p>
+  <div class="verdict"><b>Verdict, part 1</b>Suggestive, not established. Advertisers may get a small, short burst of trading after the game: somewhere between 1% and 9% more per day for about two days, depending on the method. The 9% needs the peers, comes mostly from the peers trading less, and does not survive the correction for 13 tests.</div>
+
+  <h2><small>Part 2 · Emotion</small>The morning after a World Cup match</h2>
+  <p>For emotion we turn to football. Many countries have a "country fund" listed in New York: one share that tracks the whole Brazilian or German stock market. Earlier research (Edmans, García and Norli, 2007) found that a country's stock <em>prices</em> dip after its team loses a World Cup match. We asked whether its <em>volume</em> moves too.</p>
+  <p>We have 402 team-matches with a usable fund, across 28 country funds and six tournaments. We leave out the USA: its "country fund" would be the S&amp;P 500 fund we already use as the market benchmark. For each, we compare the fund's volume on the first trading day after the result (and the next day) with the funds of countries that were not playing.</p>
+</div>
+
+<figure class="wide">
+  <p class="ctitle">After a loss, the country's fund trades more. After a win or a draw, nothing.</p>
+  <div id="c-wc" class="chart"></div>
+  <figcaption>Average abnormal volume over two days, relative to funds of countries not playing, with 95% intervals. Each faint dot is one team-match (hover to see which); dots beyond ±3 are drawn at the edge.</figcaption>
+</figure>
+
+<div class="col">
+  <p>The pattern matches the earlier research on prices: <strong>losses register, wins do not</strong>. After a defeat the fund trades about 12% more per day. Oddly, the effect comes from group-stage defeats, not from the knockout defeats that send a team home.</p>
+  <p>But look at the dots. Small country funds routinely double or halve their volume from one day to the next for reasons that have nothing to do with football. Against that much noise, a 12% shift is hard to pin down. When we add the usual controls (comparing each fund with itself and each tournament with itself), the loss effect stays positive but can no longer be told apart from zero. It does not survive the correction for 13 tests either, and fake match days produce an estimate this large 12% of the time.</p>
+  <div class="note"><p><strong>How much could we have seen?</strong> With 402 matches and funds this jumpy, our test would only reliably detect an effect of about 32% a day. A mood effect of 5% or 10% may well exist. These data cannot show it.</p></div>
+  <div class="verdict"><b>Verdict, part 2</b>A hint that defeats draw attention to a country's stocks, in line with past research. Too weak to claim.</div>
+
+  <h2><small>Part 3 · Sponsorship</small>A month of logos</h2>
+  <p>FIFA's official sponsors (Coca-Cola, McDonald's, Visa, Sony and others) pay to be on every screen for a month. There is no single event day, so we compared each sponsor's average volume during the tournament with the same weeks one year before and one year after. (Two years away is always a European Championship, with football in the same weeks, so we only used those years as a check. It gives the same answer.) We did the same for Nike, the only major kit maker in our data.</p>
+</div>
+
+<figure class="wide">
+  <p class="ctitle">Sponsors during the World Cup: as many below zero as above</p>
+  <div id="c-sponsors" class="chart tall"></div>
+  <figcaption>Each dot is one sponsor in one tournament: average abnormal volume during the World Cup minus the same weeks one year before and after. Hover for the year. <b>Orange:</b> BP (Castrol) in 2010.</figcaption>
+</figure>
+
+<div class="col">
+  <p>Nothing. Across 28 sponsorships the average effect is close to zero (+0.02, about 2%), and 15 of 28 are below zero. Nike shows the same absence over six tournaments.</p>
+  <p>One dot sits far to the right: <strong>BP in 2010</strong>, sponsor through its Castrol brand, trading at several times its normal volume. It was not the football. The 2010 World Cup was played during the Deepwater Horizon oil spill. It is the clearest example in the project of a rule we kept running into: when something bigger happens on the same days, an event study measures the bigger thing.</p>
+  <div class="verdict"><b>Verdict, part 3</b>No sign that sponsoring the World Cup makes investors trade a company's shares.</div>
+
+  <h2><small>Extra time</small>The Super Bowl indicator</h2>
+  <p>An old Wall Street saying claims that the stock market has a good year when a team from the NFC conference wins the Super Bowl, and a bad one when the AFC wins. We could not resist testing it.</p>
+</div>
+
+<figure class="wide">
+  <p class="ctitle">US stock market return after each Super Bowl, by winning conference</p>
+  <div id="c-indicator" class="chart"></div>
+  <figcaption>Return of SPY (a fund tracking the S&amp;P 500) from the Monday after the game to the end of that year, 1993–2019. Hover for the winner.</figcaption>
+</figure>
+
+<div class="col">
+  <p>From 1993 to 2019 the market gained 9.7% on average after an NFC win and 12.4% after an AFC win, the opposite of the saying (the difference is well within chance). The rule was right in 10 years out of 27. Predicting "up" every single year would have been right in 20.</p>
+
+  <h2><small>Full time</small>What we learned</h2>
+  <p><strong>Wall Street barely watches the game.</strong> Where we find a trace, it is small, short and uncertain: perhaps 1% to 9% more trading for two days after a Super Bowl ad, perhaps 12% after a World Cup defeat, and neither survives the correction for running 13 tests. Next to an earnings announcement, which moves volume by 50% or more, these are ripples.</p>
+  <p>The more useful lessons were about method:</p>
+  <p><strong>The obvious comparison can be right for the wrong reason.</strong> Advertisers do trade more than their peers after the game. They also do so on about one ordinary date in six, because the two groups publish their results on different schedules. Only comparing each company with itself, and testing fake dates, separated the ad from the calendar.</p>
+  <p><strong>"We found nothing" depends on what you could have found.</strong> For the World Cup we could only have detected a very large effect. Saying so is more honest than announcing either a discovery or its absence.</p>
+  <p><strong>Count your tests.</strong> Three of our 13 results pass the usual 5% bar on their own. None does once we account for having run 13.</p>
+
+  <h3>All 13 tests</h3>
+  <div class="tablewrap"><table id="t-tests"><thead><tr><th>Part</th><th>Test</th><th class="num">Estimate</th><th class="num">p</th><th class="num">p, corrected</th></tr></thead><tbody></tbody></table></div>
+
+  <h3>Limits</h3>
+  <p>We only know earnings dates for US companies from 2005, not for foreign ones. For late World Cup knockout matches, the stretch we use as "normal" (days −60 to −11) already contains the group stage of the same tournament, which pushes knockout effects toward zero. The USA is left out of the World Cup part. Lists of Super Bowl advertisers are incomplete before 2010. Peers were chosen by hand. The dataset only contains companies still listed in 2020. Country funds listed in New York reflect American investors more than the mood of the country itself. And 21 Super Bowls and 6 World Cups are not many.</p>
+  <p>The full analysis, with every formula, model and robustness check, is in the <a href="https://github.com/epfl-ada/ada2026-ada-2026-project-group-60/blob/main/results.ipynb">results notebook</a>; the code is in the <a href="https://github.com/epfl-ada/ada2026-ada-2026-project-group-60">project repository</a>.</p>
+</div>
+</main>
+
+<footer><div class="col">
+  <p>Data: Kaggle Stock Market Dataset (daily prices and volume to April 2020), Wikipedia, FiveThirtyEight and Ad Age (Super Bowl advertisers), the Fjelstul World Cup Database, SEC EDGAR (earnings announcements).</p>
+  <p>Applied Data Analysis (CS-401), EPFL, autumn 2026. Group 60.</p>
+</div></footer>
+
+<script src="assets/plotly.min.js"></script>
+<script src="assets/story_data.js"></script>
+<script>
+(function () {
+  var S = window.STORY;
+  if (!S || !window.Plotly) {
+    document.querySelectorAll('.chart').forEach(function (el) { el.style.minHeight = '0'; el.textContent = 'This chart could not load.'; });
+    return;
+  }
+  var css = getComputedStyle(document.documentElement);
+  var C = { ink: '#14161a', soft: '#52555c', rule: '#dedcd3', blue: '#2a78d6', orange: '#eb6834', grey: '#a9a7a0', paper: '#fbfbf8' };
+  var FONT = { family: css.getPropertyValue('--font-body') || 'sans-serif', size: 14, color: C.soft };
+  var narrow = window.innerWidth < 640;
+  function layout(extra) {
+    var base = {
+      paper_bgcolor: C.paper, plot_bgcolor: C.paper, font: FONT,
+      margin: { l: 58, r: 18, t: 16, b: 52 }, hoverlabel: { font: { family: FONT.family, size: 13 } },
+      xaxis: { gridcolor: '#ecebe4', zerolinecolor: C.soft, zerolinewidth: 1, linecolor: C.rule, ticks: 'outside', tickcolor: C.rule },
+      yaxis: { gridcolor: '#ecebe4', zerolinecolor: C.soft, zerolinewidth: 1, linecolor: C.rule },
+      legend: { orientation: 'h', x: 0, y: 1.12, font: { size: 13 } }, showlegend: true
+    };
+    for (var k in extra) {
+      if ((k === 'xaxis' || k === 'yaxis' || k === 'margin' || k === 'legend') && base[k]) { for (var j in extra[k]) base[k][j] = extra[k][j]; }
+      else base[k] = extra[k];
+    }
+    return base;
+  }
+  var CFG = { displayModeBar: false, responsive: true };
+  function pct(x) { return (Math.exp(x) - 1) * 100; }
+  function band(x, lo, hi, color) {
+    return { x: x.concat(x.slice().reverse()), y: hi.concat(lo.slice().reverse()), fill: 'toself', fillcolor: color, line: { width: 0 }, hoverinfo: 'skip', showlegend: false, type: 'scatter' };
+  }
+  function windowShape(x0, x1) { return { type: 'rect', xref: 'x', yref: 'paper', x0: x0, x1: x1, y0: 0, y1: 1, fillcolor: 'rgba(42,120,214,0.10)', line: { width: 0 }, layer: 'below' }; }
+  var DAYX = 'Trading days from the first day after the game';
+
+  // 1. Example event
+  (function () {
+    var e = S.example, colors = e.k.map(function (k) { return k >= 0 && k <= 2 ? C.blue : (k >= -60 && k <= -11 ? '#c9c7c0' : '#dddbd4'); });
+    Plotly.newPlot('c-example', [
+      { x: e.k, y: e.volume_m, type: 'bar', marker: { color: colors }, hovertemplate: 'day %{x}: %{y:.1f} M shares<extra></extra>', showlegend: false },
+      { x: [-65, 10], y: [e.baseline_m, e.baseline_m], mode: 'lines', line: { color: C.ink, width: 1.5, dash: 'dot' }, name: 'normal level (' + e.baseline_m.toFixed(0) + ' M)', hoverinfo: 'skip' }
+    ], layout({
+      xaxis: { title: 'Trading days from Monday 3 February 2014', range: [-66, 11] }, yaxis: { title: 'Shares traded (millions)' },
+      shapes: [{ type: 'rect', xref: 'x', yref: 'paper', x0: -60.5, x1: -10.5, y0: 0, y1: 1, fillcolor: 'rgba(20,22,26,0.05)', line: { width: 0 }, layer: 'below' }],
+      annotations: [
+        { x: -35, y: 1, yref: 'paper', text: 'the 50 days that define "normal"', showarrow: false, font: { size: 12, color: C.soft }, yanchor: 'top' },
+        { x: 10, y: e.volume_m[e.volume_m.length - 1], text: 'annual results', showarrow: true, arrowhead: 0, ax: -52, ay: 6, font: { size: 12, color: C.ink } },
+        { x: 0, y: e.volume_m[65], text: 'Monday after the game', showarrow: true, arrowhead: 0, ax: -70, ay: -28, font: { size: 12, color: C.ink } }
+      ]
+    }), CFG);
+  })();
+
+  // 2. Advertisers vs others
+  (function () {
+    var g = S.sb_gap;
+    function tr(y, name, color) { return { x: g.k, y: y.map(pct), mode: 'lines+markers', name: name, line: { color: color, width: 2.5 }, marker: { size: 5 }, hovertemplate: 'day %{x}: %{y:+.0f}% vs normal<extra>' + name + '</extra>' }; }
+    Plotly.newPlot('c-gap', [tr(g.advertisers, 'aired an ad that year', C.blue), tr(g.others, 'did not', C.grey)],
+      layout({ xaxis: { title: DAYX, dtick: 2 }, yaxis: { title: 'Volume vs normal', ticksuffix: '%', rangemode: 'tozero' }, shapes: [windowShape(-0.5, 2.5)] }), CFG);
+  })();
+
+  // 3. Ad years vs non-ad years
+  (function () {
+    var b = S.sb_blocks, labels = narrow ? ['all', 'no one<br>reports', 'company<br>reports', 'a peer<br>reports'] : ['all company-years', 'no one reports that week', 'company reports that week', 'only a peer reports'];
+    function tr(d, name, color) {
+      return { x: labels, y: d.mean, type: 'bar', name: name, marker: { color: color },
+        error_y: { type: 'data', symmetric: false, array: d.ci_high.map(function (h, i) { return h - d.mean[i]; }), arrayminus: d.mean.map(function (m, i) { return m - d.ci_low[i]; }), color: C.ink, thickness: 1.2, width: 5 },
+        customdata: d.n, hovertemplate: '%{y:+.2f} (%{customdata} company-years)<extra>' + name + '</extra>' };
+    }
+    Plotly.newPlot('c-blocks', [tr(b.ad, 'years with an ad', C.blue), tr(b.nonad, 'years without an ad', C.grey)],
+      layout({ barmode: 'group', bargap: 0.35, yaxis: { title: 'Gap to peers, days 0–2 (log volume)' }, xaxis: { ticks: '' } }), CFG);
+  })();
+
+  // 4. DiD path
+  (function () {
+    var p = S.sb_path, lo = p.did.map(function (v, i) { return pct(v - 1.96 * p.se[i]); }), hi = p.did.map(function (v, i) { return pct(v + 1.96 * p.se[i]); });
+    Plotly.newPlot('c-path', [band(p.k, lo, hi, 'rgba(42,120,214,0.16)'),
+      { x: p.k, y: p.did.map(pct), mode: 'lines+markers', line: { color: C.blue, width: 2.5 }, marker: { size: 6 }, showlegend: false, hovertemplate: 'day %{x}: %{y:+.1f}%<extra></extra>' }],
+      layout({ xaxis: { title: DAYX, dtick: 2 }, yaxis: { title: 'Extra volume in an ad year', ticksuffix: '%' }, shapes: [windowShape(-0.5, 2.5)] }), CFG);
+  })();
+
+  // 5. Placebos
+  (function () {
+    var p = S.sb_placebo;
+    function hist(v, ax) { return { x: v, type: 'histogram', xbins: { size: 0.04 }, marker: { color: '#c9c7c0', line: { color: C.paper, width: 1 } }, xaxis: 'x' + ax, yaxis: 'y' + ax, showlegend: false, hovertemplate: '%{y} fake dates near %{x:.2f}<extra></extra>' }; }
+    function line(v, ax) { return { type: 'line', xref: 'x' + ax, yref: 'y' + ax + ' domain', x0: v, x1: v, y0: 0, y1: 1, line: { color: C.orange, width: 3 } }; }
+    var ax = { gridcolor: '#ecebe4', zerolinecolor: C.soft, linecolor: C.rule, range: [-0.34, 0.34] };
+    Plotly.newPlot('c-placebo', [hist(p.naive, ''), hist(p.did, '2')], layout({
+      grid: { rows: narrow ? 2 : 1, columns: narrow ? 1 : 2, pattern: 'independent', xgap: 0.12, ygap: 0.3 },
+      xaxis: Object.assign({ title: 'Advertisers − peers' }, ax), xaxis2: Object.assign({ title: 'Difference-in-differences' }, ax),
+      yaxis: { title: 'Fake dates', gridcolor: '#ecebe4' }, yaxis2: { gridcolor: '#ecebe4' },
+      shapes: [line(p.real_naive, ''), line(p.real_did, '2')],
+      annotations: [
+        { xref: 'x', yref: 'y domain', x: p.real_naive, y: 1, text: 'real game', showarrow: false, xanchor: 'right', xshift: -6, font: { color: C.orange, size: 12 } },
+        { xref: 'x2', yref: 'y2 domain', x: p.real_did, y: 1, text: 'real game', showarrow: false, xanchor: 'right', xshift: -6, font: { color: C.orange, size: 12 } }],
+      showlegend: false
+    }), CFG);
+  })();
+
+  // 6. Ladder
+  (function () {
+    var l = S.sb_ladder, names = {
+      'A': 'Advertisers vs peers, ad years only',
+      'D1': '<b>Vs peers and own other years</b>', 'D2': 'Vs peers and own years · earnings dates known', 'D3': 'Vs peers and own years · earnings controls, both sides', 'D4': 'Vs peers and own years · no earnings either side',
+      'P1': 'Vs own other years · peers pooled in', 'P2': 'Vs own other years only', 'P3': 'Vs own years only · earnings dates known', 'P4': 'Vs own years only · earnings control', 'P5': 'Vs own years only · no earnings nearby' };
+    if (narrow) names = { 'A': 'vs peers, ad years', 'D1': '<b>vs peers + own years</b>', 'D2': 'peers+own, dates known', 'D3': 'peers+own, earn. controls', 'D4': 'peers+own, no earnings',
+      'P1': 'own years, peers pooled', 'P2': 'own years only', 'P3': 'own, dates known', 'P4': 'own, earn. control', 'P5': 'own, no earnings' };
+    var lab = l.label.map(function (s) { return names[s.split(' ')[0]]; }).reverse();
+    var coef = l.coef.slice().reverse(), lo = l.lo.slice().reverse(), hi = l.hi.slice().reverse(), n = l.n.slice().reverse(), pv = l.p.slice().reverse();
+    var col = l.label.map(function (s) { return s.indexOf('D1') === 0 ? C.orange : C.blue; }).reverse();
+    Plotly.newPlot('c-ladder', [{
+      x: coef, y: lab, mode: 'markers', type: 'scatter', marker: { color: col, size: 11 },
+      error_x: { type: 'data', symmetric: false, array: hi.map(function (h, i) { return h - coef[i]; }), arrayminus: coef.map(function (c, i) { return c - lo[i]; }), color: C.soft, thickness: 1.6, width: 0 },
+      customdata: coef.map(function (c, i) { return [pct(c / 3), pv[i], n[i]]; }), showlegend: false,
+      hovertemplate: '%{x:+.2f} over 3 days (about %{customdata[0]:+.0f}% a day)<br>p = %{customdata[1]:.3f}, %{customdata[2]} company-years<extra></extra>'
+    }], layout({ margin: { l: narrow ? 158 : 330, r: 18, t: 10, b: 52 }, xaxis: { title: narrow ? 'Extra volume, days 0–2' : 'Extra abnormal volume over days 0–2' }, yaxis: { automargin: false, tickfont: { size: narrow ? 10 : 13.5, color: C.ink }, gridcolor: 'rgba(0,0,0,0)' } }), CFG);
+  })();
+
+  // 7. World Cup
+  (function () {
+    var w = S.wc_result, sc = S.wc_scatter, cats = { W: 'win', D: 'draw', L: 'loss' }, order = ['win', 'draw', 'loss'], colors = { win: C.blue, draw: C.grey, loss: C.orange };
+    var traces = [];
+    order.forEach(function (name, j) {
+      var xs = [], ys = [], txt = [];
+      sc.result.forEach(function (r, i) {
+        if (cats[r] !== name || sc.cav_rel[i] === null) return;
+        var seed = Math.sin(i * 12.9898) * 43758.5453; var jit = (seed - Math.floor(seed) - 0.5) * 0.5;
+        xs.push(j + jit); ys.push(Math.max(-3, Math.min(3, sc.cav_rel[i]))); txt.push(sc.label[i] + ': ' + (sc.cav_rel[i] >= 0 ? '+' : '') + sc.cav_rel[i].toFixed(2));
+      });
+      traces.push({ x: xs, y: ys, text: txt, mode: 'markers', marker: { color: colors[name], size: 5, opacity: 0.22 }, hovertemplate: '%{text}<extra></extra>', showlegend: false });
+    });
+    var idx = order.map(function (n) { return w.label.indexOf(n); });
+    traces.push({ x: [0, 1, 2], y: idx.map(function (i) { return w.mean[i]; }), mode: 'markers', marker: { color: C.ink, size: 13, symbol: 'diamond' },
+      error_y: { type: 'data', symmetric: false, array: idx.map(function (i) { return w.hi[i] - w.mean[i]; }), arrayminus: idx.map(function (i) { return w.mean[i] - w.lo[i]; }), color: C.ink, thickness: 2, width: 8 },
+      customdata: idx.map(function (i) { return [pct(w.mean[i] / 2), w.n[i]]; }), showlegend: false,
+      hovertemplate: 'average %{y:+.2f} over 2 days (about %{customdata[0]:+.0f}% a day), %{customdata[1]} matches<extra></extra>' });
+    Plotly.newPlot('c-wc', traces, layout({ xaxis: { tickvals: [0, 1, 2], ticktext: ['after a win', 'after a draw', 'after a loss'], range: [-0.6, 2.6], ticks: '', tickfont: { size: 15, color: C.ink }, zeroline: false },
+      yaxis: { title: 'Abnormal volume over 2 days (log)', range: [-3.15, 3.15] } }), CFG);
+  })();
+
+  // 8. Sponsors
+  (function () {
+    var s = S.sponsors, names = [];
+    s.sponsor.forEach(function (n, i) { var lab = s.ticker[i] === 'BP' ? 'BP (Castrol)' : n; if (names.indexOf(lab) < 0) names.push(lab); });
+    names.sort(function (a, b) { return a === 'Nike' ? 1 : b === 'Nike' ? -1 : a.localeCompare(b); }); names.reverse();
+    var x = [], y = [], col = [], txt = [], bp2010 = 0;
+    s.effect.forEach(function (e, i) {
+      if (s.ticker[i] === 'BP' && s.year[i] === 2010) bp2010 = e;
+      var lab = s.ticker[i] === 'BP' ? 'BP (Castrol)' : s.sponsor[i];
+      x.push(e); y.push(lab); col.push(s.ticker[i] === 'BP' && s.year[i] === 2010 ? C.orange : (lab === 'Nike' ? '#1baf7a' : C.blue)); txt.push(lab + ', ' + s.year[i] + ' World Cup');
+    });
+    Plotly.newPlot('c-sponsors', [{ x: x, y: y, text: txt, mode: 'markers', marker: { color: col, size: 12, opacity: 0.85 }, showlegend: false, hovertemplate: '%{text}: %{x:+.2f}<extra></extra>' }],
+      layout({ margin: { l: narrow ? 120 : 170, r: 18, t: 10, b: 52 }, xaxis: { title: narrow ? 'World Cup − year before/after' : 'Abnormal volume during the World Cup − same weeks one year before and after' },
+        yaxis: { categoryorder: 'array', categoryarray: names, tickfont: { size: 13.5, color: C.ink }, gridcolor: '#ecebe4' },
+        annotations: [{ x: bp2010, y: 'BP (Castrol)', text: '2010: Deepwater Horizon', showarrow: true, arrowhead: 0, ax: -90, ay: -22, font: { size: 12, color: C.ink } }] }), CFG);
+  })();
+
+  // 9. Indicator
+  (function () {
+    var d = S.indicator;
+    function tr(flag, name, color) {
+      var x = [], y = [], t = [];
+      d.year.forEach(function (yr, i) { if (d.nfc[i] === flag) { x.push(yr); y.push(d.ret[i]); t.push(d.winner[i]); } });
+      return { x: x, y: y, customdata: t, type: 'bar', name: name, marker: { color: color }, hovertemplate: '%{x}, %{customdata}: %{y:+.1f}%<extra></extra>' };
+    }
+    Plotly.newPlot('c-indicator', [tr(true, 'NFC team won (saying: good year)', C.blue), tr(false, 'AFC team won (saying: bad year)', C.orange)],
+      layout({ xaxis: { title: 'Super Bowl year', dtick: narrow ? 4 : 2 }, yaxis: { title: 'Market return to year end', ticksuffix: '%' }, bargap: 0.25 }), CFG);
+  })();
+
+  // Table of tests
+  (function () {
+    var t = S.tests, body = document.querySelector('#t-tests tbody');
+    var plain = { 'A  ': '', 'D1 ': '', 'D3 ': '', 'P2 ': '', 'P4 ': '' };
+    t.test.forEach(function (name, i) {
+      var clean = name; for (var k in plain) if (clean.indexOf(k) === 0) clean = clean.slice(3);
+      var trEl = document.createElement('tr');
+      [t.part[i].replace(/^\d /, ''), clean, (t.estimate[i] >= 0 ? '+' : '') + t.estimate[i].toFixed(2), t.p[i].toFixed(3), t.p_adj[i].toFixed(3)].forEach(function (v, j) {
+        var td = document.createElement('td'); td.textContent = v; if (j > 1) td.className = 'num'; trEl.appendChild(td);
+      });
+      body.appendChild(trEl);
+    });
+  })();
+})();
+</script>
+</body>
+</html>
